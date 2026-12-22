@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -28,6 +30,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureActions();
+        $this->configureAuthentication();
         $this->configureViews();
         $this->configureRateLimiting();
         $this->configurePasswordConfirmation();
@@ -49,6 +52,38 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
+    }
+
+    /**
+     * Tolak login akun nonaktif dengan pesan error generik.
+     */
+    private function configureAuthentication(): void
+    {
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $rawEmail = $request->input(Fortify::username());
+            $rawPassword = $request->input('password');
+
+            if (! is_string($rawEmail) || ! is_string($rawPassword)) {
+                return null;
+            }
+
+            $email = Str::lower(trim($rawEmail));
+            $user = User::query()->where('email', $email)->first();
+
+            if (! $user instanceof User) {
+                return null;
+            }
+
+            if (! Hash::check($rawPassword, $user->password)) {
+                return null;
+            }
+
+            if (! $user->isActive()) {
+                return null;
+            }
+
+            return $user;
+        });
     }
 
     /**
@@ -77,6 +112,5 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($throttleKey);
         });
-
     }
 }

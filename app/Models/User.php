@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -16,6 +17,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 /**
  * @property int $id
  * @property int|null $unit_id
+ * @property UserRole|null $role
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -44,6 +46,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'role' => UserRole::class,
             'email_verified_at' => 'datetime',
             'is_active' => 'boolean',
             'deactivated_at' => 'datetime',
@@ -57,6 +60,64 @@ class User extends Authenticatable
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->is_active && $this->deactivated_at === null;
+    }
+
+    public function hasRole(UserRole ...$roles): bool
+    {
+        return $this->isActive()
+            && $this->role !== null
+            && in_array($this->role, $roles, true);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole(UserRole::SuperAdmin);
+    }
+
+    public function isAdminCabang(): bool
+    {
+        return $this->hasRole(UserRole::AdminCabang);
+    }
+
+    public function isPemantau(): bool
+    {
+        return $this->hasRole(UserRole::Pemantau);
+    }
+
+    public function isAdminKomisariat(): bool
+    {
+        return $this->hasRole(UserRole::AdminKomisariat);
+    }
+
+    public function hasCabangScope(): bool
+    {
+        return $this->isActive()
+            && $this->role !== null
+            && $this->role->isCabangScope();
+    }
+
+    public function belongsToUnit(int $unitId): bool
+    {
+        return $this->isActive()
+            && $this->unit_id !== null
+            && $this->unit_id === $unitId;
+    }
+
+    public function canViewUnit(int $unitId): bool
+    {
+        return $this->hasCabangScope()
+            || ($this->isAdminKomisariat() && $this->belongsToUnit($unitId));
+    }
+
+    public function canManageUnit(int $unitId): bool
+    {
+        return $this->hasRole(UserRole::SuperAdmin, UserRole::AdminCabang)
+            || ($this->isAdminKomisariat() && $this->belongsToUnit($unitId));
     }
 
     /**
