@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -57,7 +58,16 @@ class SafeUpload
             ]);
         }
 
-        $mimeType = $file->getMimeType();
+        $realPath = $file->getRealPath();
+
+        if (! is_string($realPath) || ! is_file($realPath)) {
+            throw ValidationException::withMessages([
+                "data.{$errorField}" => 'Berkas tidak dapat dibaca.',
+            ]);
+        }
+
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($realPath);
 
         if (! is_string($mimeType) || ! array_key_exists($mimeType, $allowedMimes)) {
             throw ValidationException::withMessages([
@@ -73,8 +83,7 @@ class SafeUpload
             ]);
         }
 
-        $realPath = $file->getRealPath();
-        $checksum = is_string($realPath) ? hash_file('sha256', $realPath) : false;
+        $checksum = hash_file('sha256', $realPath);
 
         if (! is_string($checksum)) {
             throw ValidationException::withMessages([
