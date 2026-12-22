@@ -52,7 +52,12 @@ test('super admin dapat membuka seluruh halaman master dan membuat unit komisari
 
 test('mengaktifkan periode baru otomatis menonaktifkan periode aktif sebelumnya', function () {
     $superAdmin = User::factory()->superAdmin()->create();
-    $oldPeriod = Period::factory()->create(['is_active' => true]);
+    $oldPeriod = Period::factory()->create([
+        'name' => '2026-2027',
+        'starts_at' => '2026-01-01',
+        'ends_at' => '2026-12-31',
+        'is_active' => true,
+    ]);
 
     Livewire::actingAs($superAdmin)
         ->test(CreatePeriod::class)
