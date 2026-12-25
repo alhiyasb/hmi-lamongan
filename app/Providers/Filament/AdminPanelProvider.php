@@ -20,6 +20,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use App\Filament\Pages\Auth\Login;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -33,7 +34,7 @@ class AdminPanelProvider extends PanelProvider
             ->font('Plus Jakarta Sans')
             ->darkMode(false)
             ->sidebarCollapsibleOnDesktop()
-            ->login()
+            ->login(Login::class)
             ->colors([
                 'primary' => Color::hex('#047857'), // Hijau utama HMI
                 'gray' => Color::Slate,

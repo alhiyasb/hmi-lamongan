@@ -30,10 +30,7 @@
                     </p>
 
                     <div class="mt-7 flex flex-wrap items-center gap-3">
-                        <a href="{{ route('agenda.index') }}"
-                           class="inline-flex items-center rounded-full bg-hmi px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-hmi-hover">
-                            Lihat Agenda
-                        </a>
+                     
                         <a href="{{ route('berita.index') }}"
                            class="inline-flex items-center rounded-full border border-white/40 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20">
                             Berita Terbaru →
