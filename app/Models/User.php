@@ -70,9 +70,9 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        if ($this->role === UserRole::AdminKomisariat) {
-            return $this->unit_id !== null;
-        }
+    if (in_array($this->role, [UserRole::AdminKomisariat, UserRole::Pengurus], true)) {
+        return $this->unit_id !== null;
+    }
 
         return true;
     }
@@ -109,6 +109,10 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasRole(UserRole::AdminKomisariat);
     }
 
+    public function isPengurus(): bool
+    {
+        return $this->hasRole(UserRole::Pengurus);
+    }
     public function hasCabangScope(): bool
     {
         return $this->isActive()
@@ -126,7 +130,7 @@ class User extends Authenticatable implements FilamentUser
     public function canViewUnit(int $unitId): bool
     {
         return $this->hasCabangScope()
-            || ($this->isAdminKomisariat() && $this->belongsToUnit($unitId));
+            || (in_array($this->role, [UserRole::AdminKomisariat, UserRole::Pengurus], true) && $this->belongsToUnit($unitId));
     }
 
     public function canManageUnit(int $unitId): bool

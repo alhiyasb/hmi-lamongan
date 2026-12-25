@@ -38,8 +38,8 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class ProgramResource extends Resource
@@ -79,7 +79,7 @@ class ProgramResource extends Resource
             return $query;
         }
 
-        if ($user->isAdminKomisariat() && $user->unit_id !== null) {
+        if (($user->isAdminKomisariat() || $user->isPengurus()) && $user->unit_id !== null) {
             return $query->where('unit_id', $user->unit_id);
         }
 
@@ -102,7 +102,7 @@ class ProgramResource extends Resource
                                     return [];
                                 }
 
-                                if ($user->isAdminKomisariat() && $user->unit_id !== null) {
+                                if (($user->isAdminKomisariat() || $user->isPengurus()) && $user->unit_id !== null) {
                                     return Unit::query()
                                         ->whereKey($user->unit_id)
                                         ->pluck('name', 'id')
@@ -132,7 +132,7 @@ class ProgramResource extends Resource
                             ->disabled(function (?Program $record): bool {
                                 $user = auth()->user();
 
-                                if (! $user instanceof User || $user->isAdminKomisariat()) {
+                                if (! $user instanceof User || $user->isAdminKomisariat() || $user->isPengurus()) {
                                     return true;
                                 }
 
@@ -142,19 +142,7 @@ class ProgramResource extends Resource
                                     || $record->attachments()->exists()
                                 );
                             })
-                            ->dehydrated(function (?Program $record): bool {
-                                $user = auth()->user();
-
-                                if (! $user instanceof User || $user->isAdminKomisariat()) {
-                                    return false;
-                                }
-
-                                return ! ($record instanceof Program && (
-                                    $record->activityReports()->exists()
-                                    || $record->monitoringNotes()->exists()
-                                    || $record->attachments()->exists()
-                                ));
-                            })
+                            ->dehydrated(true)
                             ->rule('exists:units,id'),
 
                         Select::make('period_id')
@@ -237,106 +225,107 @@ class ProgramResource extends Resource
                             ->columnSpanFull(),
 
                         Textarea::make('description')
-                       ->label('Deskripsi Program')
-                       ->rows(6)
-                       ->maxLength(5000)
-                       ->helperText('Tips: Isi Judul Program Kerja dulu, lalu klik "Buat Draf dengan AI" di pojok kanan atas kolom ini.')
-                       ->hintAction(
-                           Action::make('generate_description_ai')
-                               ->label('Buat Draf dengan AI')
-                               ->icon(Heroicon::OutlinedSparkles)
-                               ->color('success')
-                               ->action(function (Get $get, Set $set): void {
-                                   $title = trim((string) ($get('title') ?? ''));
+                            ->label('Deskripsi Program')
+                            ->rows(6)
+                            ->maxLength(5000)
+                            ->helperText('Tips: Isi Judul Program Kerja dulu, lalu klik "Buat Draf dengan AI" di pojok kanan atas kolom ini.')
+                            ->hintAction(
+                                Action::make('generate_description_ai')
+                                    ->label('Buat Draf dengan AI')
+                                    ->icon(Heroicon::OutlinedSparkles)
+                                    ->color('success')
+                                    ->action(function (Get $get, Set $set): void {
+                                        $title = trim((string) ($get('title') ?? ''));
 
-                                   if ($title === '') {
-                                       Notification::make()
-                                           ->title('Isi Judul Program Kerja terlebih dahulu')
-                                           ->warning()
-                                           ->send();
+                                        if ($title === '') {
+                                            Notification::make()
+                                                ->title('Isi Judul Program Kerja terlebih dahulu')
+                                                ->warning()
+                                                ->send();
 
-                                       return;
-                                   }
+                                            return;
+                                        }
 
-                                   $apiKey = env('GEMINI_API_KEY');
+                                        $apiKey = env('GEMINI_API_KEY');
 
-                                   if (blank($apiKey)) {
-                                       Notification::make()
-                                           ->title('GEMINI_API_KEY belum diatur di file .env')
-                                           ->danger()
-                                           ->send();
+                                        if (blank($apiKey)) {
+                                            Notification::make()
+                                                ->title('GEMINI_API_KEY belum diatur di file .env')
+                                                ->danger()
+                                                ->send();
 
-                                       return;
-                                   }
+                                            return;
+                                        }
 
-                                   $target = trim((string) ($get('target_participants') ?? ''));
-                                   $location = trim((string) ($get('location') ?? ''));
+                                        $target = trim((string) ($get('target_participants') ?? ''));
+                                        $location = trim((string) ($get('location') ?? ''));
 
-                                   $prompt = "Buatkan draf deskripsi program kerja untuk organisasi mahasiswa HMI (Himpunan Mahasiswa Islam) dengan bahasa Indonesia formal, rapi, dan ringkas (maksimal 3 bagian singkat: Gambaran Umum, Tujuan, dan Indikator Keberhasilan tanpa menggunakan tanda bintang markdown ** atau #).\n"
-                                       . "Judul Program: {$title}\n"
-                                       . ($target !== '' ? "Sasaran Peserta: {$target}\n" : '')
-                                       . ($location !== '' ? "Lokasi: {$location}\n" : '');
+                                        $prompt = "Buatkan draf deskripsi program kerja untuk organisasi mahasiswa HMI (Himpunan Mahasiswa Islam) dengan bahasa Indonesia formal, rapi, dan ringkas (maksimal 3 bagian singkat: Gambaran Umum, Tujuan, dan Indikator Keberhasilan tanpa menggunakan tanda bintang markdown ** atau #).\n"
+                                            . "Judul Program: {$title}\n"
+                                            . ($target !== '' ? "Sasaran Peserta: {$target}\n" : '')
+                                            . ($location !== '' ? "Lokasi: {$location}\n" : '');
 
-                                   try {
-                                     $response = Http::timeout(25)
-                                     ->retry(2, 1000, throw: false)
-                                     ->post(
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}",
-    [
-        'contents' => [
-            [
-                'parts' => [
-                    ['text' => $prompt],
-                ],
-            ],
-        ],
-        'generationConfig' => [
-            'maxOutputTokens' => 1024,
-            'temperature' => 0.7,
-        ],
-    ]
-);
-                                       if (! $response->successful()) {
-    $errorMessage = data_get($response->json(), 'error.message', $response->body());
+                                        try {
+                                            $response = Http::timeout(25)
+                                                ->retry(2, 1000, throw: false)
+                                                ->post(
+                                                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}",
+                                                    [
+                                                        'contents' => [
+                                                            [
+                                                                'parts' => [
+                                                                    ['text' => $prompt],
+                                                                ],
+                                                            ],
+                                                        ],
+                                                        'generationConfig' => [
+                                                            'maxOutputTokens' => 1024,
+                                                            'temperature' => 0.7,
+                                                        ],
+                                                    ]
+                                                );
 
-    Notification::make()
-        ->title('Gagal menghubungi layanan AI (' . $response->status() . ')')
-        ->body($errorMessage)
-        ->danger()
-        ->persistent()
-        ->send();
+                                            if (! $response->successful()) {
+                                                $errorMessage = data_get($response->json(), 'error.message', $response->body());
 
-    return;
-}
+                                                Notification::make()
+                                                    ->title('Gagal menghubungi layanan AI (' . $response->status() . ')')
+                                                    ->body($errorMessage)
+                                                    ->danger()
+                                                    ->persistent()
+                                                    ->send();
 
-                                       $generated = data_get($response->json(), 'candidates.0.content.parts.0.text');
+                                                return;
+                                            }
 
-                                       if (! is_string($generated) || trim($generated) === '') {
-                                           Notification::make()
-                                               ->title('AI tidak mengembalikan teks')
-                                               ->warning()
-                                               ->send();
+                                            $generated = data_get($response->json(), 'candidates.0.content.parts.0.text');
 
-                                           return;
-                                       }
+                                            if (! is_string($generated) || trim($generated) === '') {
+                                                Notification::make()
+                                                    ->title('AI tidak mengembalikan teks')
+                                                    ->warning()
+                                                    ->send();
 
-                                       $set('description', trim($generated));
+                                                return;
+                                            }
 
-                                       Notification::make()
-                                           ->title('Draf deskripsi berhasil dibuat dengan AI')
-                                           ->body('Silakan periksa dan sesuaikan bila perlu sebelum menyimpan.')
-                                           ->success()
-                                           ->send();
-                                   } catch (\Throwable $e) {
-                                       Notification::make()
-                                           ->title('Terjadi kesalahan saat memanggil AI')
-                                           ->body($e->getMessage())
-                                           ->danger()
-                                           ->send();
-                                   }
-                               })
-                       )
-                       ->columnSpanFull(),
+                                            $set('description', trim($generated));
+
+                                            Notification::make()
+                                                ->title('Draf deskripsi berhasil dibuat dengan AI')
+                                                ->body('Silakan periksa dan sesuaikan bila perlu sebelum menyimpan.')
+                                                ->success()
+                                                ->send();
+                                        } catch (\Throwable $e) {
+                                            Notification::make()
+                                                ->title('Terjadi kesalahan saat memanggil AI')
+                                                ->body($e->getMessage())
+                                                ->danger()
+                                                ->send();
+                                        }
+                                    })
+                            )
+                            ->columnSpanFull(),
                     ]),
 
                 Section::make('Jadwal, Progres, & Anggaran')
@@ -526,6 +515,17 @@ class ProgramResource extends Resource
                     ->formatStateUsing(fn (mixed $state): string => (is_numeric($state) ? (int) $state : 0).'%')
                     ->sortable(),
 
+                TextColumn::make('planned_end_at')
+                    ->label('Deadline')
+                    ->date('d M Y')
+                    ->placeholder('-')
+                    ->badge()
+                    ->color(fn (Program $record): string => $record->isOverdue() ? 'danger' : 'gray')
+                    ->formatStateUsing(fn (Program $record, $state): string => $state && $record->planned_end_at
+                        ? $record->planned_end_at->format('d M Y').($record->isOverdue() ? ' (Terlambat)' : '')
+                        : '-')
+                    ->sortable(),
+
                 TextColumn::make('stages_count')
                     ->label('Tahapan')
                     ->numeric()
@@ -587,7 +587,7 @@ class ProgramResource extends Resource
                 ->color('warning')
                 ->requiresConfirmation()
                 ->modalHeading('Ajukan Program Kerja')
-                ->modalDescription('Program ini akan diajukan ke pengurus cabang untuk ditinjau.')
+                ->modalDescription('Program ini akan diajukan untuk ditinjau.')
                 ->visible(function (Program $record): bool {
                     $actor = auth()->user();
 

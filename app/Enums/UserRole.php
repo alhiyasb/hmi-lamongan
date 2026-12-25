@@ -8,6 +8,7 @@ enum UserRole: string
     case AdminCabang = 'admin_cabang';
     case Pemantau = 'pemantau';
     case AdminKomisariat = 'admin_komisariat';
+    case Pengurus = 'pengurus';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum UserRole: string
             self::AdminCabang => 'Admin Cabang',
             self::Pemantau => 'Pemantau Cabang',
             self::AdminKomisariat => 'Admin Komisariat',
+            self::Pengurus => 'Pengurus',
         };
     }
 
@@ -23,7 +25,7 @@ enum UserRole: string
     {
         return match ($this) {
             self::SuperAdmin, self::AdminCabang, self::Pemantau => true,
-            self::AdminKomisariat => false,
+            self::AdminKomisariat, self::Pengurus => false,
         };
     }
 }

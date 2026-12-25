@@ -40,19 +40,27 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  */
 #[Fillable([
+    'unit_id',
     'period_id',
     'division_id',
+    'created_by',
+    'approved_by',
     'title',
     'slug',
     'code',
     'description',
     'target_participants',
     'location',
+    'status',
     'progress_percent',
     'planned_start_at',
     'planned_end_at',
     'budget_amount',
     'realized_budget_amount',
+    'submitted_at',
+    'approved_at',
+    'review_note',
+    'is_public',
 ])]
 class Program extends Model
 {
@@ -155,5 +163,15 @@ class Program extends Model
     public function scopePublic(Builder $query): void
     {
         $query->where('is_public', true);
+    }
+
+    /**
+     * Cek apakah program kerja sudah melewati deadline tetapi belum selesai (100%).
+     */
+    public function isOverdue(): bool
+    {
+        return $this->planned_end_at !== null
+            && $this->planned_end_at->isPast()
+            && $this->progress_percent < 100;
     }
 }
