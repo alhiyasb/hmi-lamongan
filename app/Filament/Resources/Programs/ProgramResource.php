@@ -39,6 +39,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Http;
 use UnitEnum;
 
 class ProgramResource extends Resource
@@ -236,10 +237,106 @@ class ProgramResource extends Resource
                             ->columnSpanFull(),
 
                         Textarea::make('description')
-                            ->label('Deskripsi Program')
-                            ->rows(4)
-                            ->maxLength(5000)
-                            ->columnSpanFull(),
+                       ->label('Deskripsi Program')
+                       ->rows(6)
+                       ->maxLength(5000)
+                       ->helperText('Tips: Isi Judul Program Kerja dulu, lalu klik "Buat Draf dengan AI" di pojok kanan atas kolom ini.')
+                       ->hintAction(
+                           Action::make('generate_description_ai')
+                               ->label('Buat Draf dengan AI')
+                               ->icon(Heroicon::OutlinedSparkles)
+                               ->color('success')
+                               ->action(function (Get $get, Set $set): void {
+                                   $title = trim((string) ($get('title') ?? ''));
+
+                                   if ($title === '') {
+                                       Notification::make()
+                                           ->title('Isi Judul Program Kerja terlebih dahulu')
+                                           ->warning()
+                                           ->send();
+
+                                       return;
+                                   }
+
+                                   $apiKey = env('GEMINI_API_KEY');
+
+                                   if (blank($apiKey)) {
+                                       Notification::make()
+                                           ->title('GEMINI_API_KEY belum diatur di file .env')
+                                           ->danger()
+                                           ->send();
+
+                                       return;
+                                   }
+
+                                   $target = trim((string) ($get('target_participants') ?? ''));
+                                   $location = trim((string) ($get('location') ?? ''));
+
+                                   $prompt = "Buatkan draf deskripsi program kerja untuk organisasi mahasiswa HMI (Himpunan Mahasiswa Islam) dengan bahasa Indonesia formal, rapi, dan ringkas (maksimal 3 bagian singkat: Gambaran Umum, Tujuan, dan Indikator Keberhasilan tanpa menggunakan tanda bintang markdown ** atau #).\n"
+                                       . "Judul Program: {$title}\n"
+                                       . ($target !== '' ? "Sasaran Peserta: {$target}\n" : '')
+                                       . ($location !== '' ? "Lokasi: {$location}\n" : '');
+
+                                   try {
+                                     $response = Http::timeout(25)
+                                     ->retry(2, 1000, throw: false)
+                                     ->post(
+    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key={$apiKey}",
+    [
+        'contents' => [
+            [
+                'parts' => [
+                    ['text' => $prompt],
+                ],
+            ],
+        ],
+        'generationConfig' => [
+            'maxOutputTokens' => 1024,
+            'temperature' => 0.7,
+        ],
+    ]
+);
+                                       if (! $response->successful()) {
+    $errorMessage = data_get($response->json(), 'error.message', $response->body());
+
+    Notification::make()
+        ->title('Gagal menghubungi layanan AI (' . $response->status() . ')')
+        ->body($errorMessage)
+        ->danger()
+        ->persistent()
+        ->send();
+
+    return;
+}
+
+                                       $generated = data_get($response->json(), 'candidates.0.content.parts.0.text');
+
+                                       if (! is_string($generated) || trim($generated) === '') {
+                                           Notification::make()
+                                               ->title('AI tidak mengembalikan teks')
+                                               ->warning()
+                                               ->send();
+
+                                           return;
+                                       }
+
+                                       $set('description', trim($generated));
+
+                                       Notification::make()
+                                           ->title('Draf deskripsi berhasil dibuat dengan AI')
+                                           ->body('Silakan periksa dan sesuaikan bila perlu sebelum menyimpan.')
+                                           ->success()
+                                           ->send();
+                                   } catch (\Throwable $e) {
+                                       Notification::make()
+                                           ->title('Terjadi kesalahan saat memanggil AI')
+                                           ->body($e->getMessage())
+                                           ->danger()
+                                           ->send();
+                                   }
+                               })
+                       )
+                       ->columnSpanFull(),
                     ]),
 
                 Section::make('Jadwal, Progres, & Anggaran')
