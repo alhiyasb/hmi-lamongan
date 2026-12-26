@@ -74,3 +74,84 @@ select:focus[data-flux-control] {
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
+
+/* =====================================
+   HMI NAVBAR - FLOATING GLASS PILL
+===================================== */
+
+.nav-glass-item {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px !important;
+    border-radius: 50px;
+    z-index: 1;
+    transition:
+        color 0.3s ease,
+        transform 0.3s ease;
+}
+
+/* Glass effect */
+.nav-glass-item::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+
+    box-shadow:
+        0 4px 15px rgba(0, 0, 0, 0.08),
+        inset 0 1px 1px rgba(255, 255, 255, 0.2);
+
+    opacity: 0;
+    transform: scale(0.75);
+
+    transition:
+        opacity 0.3s ease,
+        transform 0.35s cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Saat kursor menyentuh menu */
+.nav-glass-item:hover::before,
+.nav-glass-item:focus-visible::before {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Saat menu aktif */
+.nav-glass-active::before {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Efek ketika diklik */
+.nav-glass-item:active {
+    transform: scale(0.94);
+}
+
+.nav-glass-item:active::before {
+    opacity: 1;
+    transform: scale(0.94);
+}
+
+/* Warna teks */
+.nav-glass-item:hover,
+.nav-glass-item:focus-visible {
+    color: white;
+}
+
+/* Aksesibilitas */
+@media (prefers-reduced-motion: reduce) {
+    .nav-glass-item,
+    .nav-glass-item::before {
+        transition: none;
+    }
+}
