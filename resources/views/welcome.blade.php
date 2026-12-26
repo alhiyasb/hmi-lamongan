@@ -13,7 +13,7 @@
         {{-- Konten Utama (Rata Kiri) --}}
         <div class="absolute inset-0 flex flex-col justify-center px-6 pt-28 pb-12 sm:px-12 lg:px-16">
             <div class="mx-auto w-full max-w-7xl">
-                <div class="max-w-2xl">
+                <div class="max-w-2xl" style="transform: translateY(40px);">
 @if (!empty($active_period))
     <span class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1 text-xs font-semibold text-white">
         <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
@@ -76,9 +76,9 @@
             </div>
         </div>
 
-        {{-- Strip Statistik (Latar Putih, Angka Hijau Tua, Garis Vertikal Tipis) --}}
-        <div class="reveal w-full border-t border-stone-200 bg-white/80 backdrop-blur-[2px]" style="transition-delay: 120ms">
-            <div class="mx-auto max-w-7xl px-6 py-12 sm:px-8 lg:px-12">
+               {{-- Strip Statistik (Kotak Putih Sudut Tumpul) --}}
+        <div class="reveal mx-auto w-full max-w-7xl px-6 pb-16 sm:px-8 lg:px-12" style="transition-delay: 120ms">
+            <div class="rounded-3xl border border-stone-200 bg-white shadow-lg" style="padding: 56px 24px;">
                 <div class="grid grid-cols-2 gap-y-8 text-center md:grid-cols-4 md:divide-x md:divide-stone-200">
                     <div class="px-4">
                         <p class="text-4xl font-extrabold tracking-tight text-hmi-dark sm:text-5xl">{{ $komisariat_count }}</p>
@@ -100,7 +100,6 @@
             </div>
         </div>
     </section>
-
     {{-- 3. KUTIPAN TOKOH HMI --}}
     <section class="bg-hmi-dark py-20 text-white">
         <div class="mx-auto max-w-7xl px-6 sm:px-8 lg:px-12">
@@ -233,7 +232,40 @@
                 slider.querySelector('[data-quote-next]').addEventListener('click', () => show(index + 1));
                 dots.forEach((dot) => dot.addEventListener('click', () => show(Number(dot.dataset.quoteDot))));
 
-                setInterval(() => show(index + 1), 6000);
+                let timer;
+const autoPlay = () => {
+    clearInterval(timer);
+    timer = setInterval(() => show(index + 1), 6000);
+};
+const geser = (arah) => { show(index + arah); autoPlay(); };
+
+// HP: geser dengan satu jari
+let startX = 0, startY = 0;
+slider.style.touchAction = 'pan-y';
+slider.addEventListener('touchstart', (e) => {
+    startX = e.touches[0].clientX;
+    startY = e.touches[0].clientY;
+}, { passive: true });
+slider.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - startX;
+    const dy = e.changedTouches[0].clientY - startY;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) geser(dx < 0 ? 1 : -1);
+});
+
+// Laptop: geser dua jari di touchpad
+let terkunci = false, jeda;
+slider.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // scroll atas-bawah tetap normal
+    e.preventDefault(); // cegah browser kembali ke halaman sebelumnya
+    clearTimeout(jeda);
+    jeda = setTimeout(() => terkunci = false, 200);
+    if (!terkunci && Math.abs(e.deltaX) > 20) {
+        terkunci = true;
+        geser(e.deltaX > 0 ? 1 : -1);
+    }
+}, { passive: false });
+
+autoPlay();
             })();
         </script>
     </section>

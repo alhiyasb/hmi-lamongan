@@ -221,6 +221,18 @@
             color: #064e3b;
         }
 
+        .hmi-left-wrap { padding: 0; }
+.hmi-gradient-panel { border-radius: 0; padding-right: 150px; }
+.hmi-wave {
+    position: absolute;
+    top: 0;
+    right: -1px;
+    width: 160px;
+    height: 100%;
+    pointer-events: none;
+    filter: drop-shadow(-6px 0 10px rgba(0, 0, 0, 0.2));
+}
+
         /* Responsif untuk layar HP */
         @media (max-width: 900px) {
             .hmi-full-page {
@@ -233,6 +245,22 @@
                 padding: 2rem 1.5rem;
             }
         }
+
+        .hmi-gradient-panel::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -1px;
+    width: 160px;
+    height: 100%;
+    pointer-events: none;
+    background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'><path d='M50 0 C5 15 5 32 50 50 C95 68 95 85 50 100 H100 V0 Z' fill='white'/></svg>") no-repeat;
+    background-size: 100% 100%;
+}
+
+.hmi-gradient-text {
+    margin-bottom: 50px;
+}
     </style>
 
     <div class="hmi-full-page">
